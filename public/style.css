@@ -450,3 +450,40 @@ button, .chip, .yt-item, .room-card, .tab { touch-action: manipulation; }
 /* fullscreen player */
 .stage:fullscreen { max-height: none; border-radius: 0; aspect-ratio: auto; }
 .stage:-webkit-full-screen { max-height: none; border-radius: 0; }
+
+/* ================= seek / volume bars: filled track, bigger thumb ================= */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; cursor: pointer; --p: 0%; }
+input[type=range]:disabled { cursor: not-allowed; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 99px; background: linear-gradient(90deg, var(--accent) 0 var(--p), var(--panel3) var(--p) 100%); }
+input[type=range]::-moz-range-track { height: 5px; border-radius: 99px; background: var(--panel3); }
+input[type=range]::-moz-range-progress { height: 5px; border-radius: 99px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px #0008; }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+
+/* ================= phones, portrait: two-row player controls ================= */
+@media (max-width: 820px) and (orientation: portrait) {
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-areas:
+      "cur  seek seek seek dur"
+      "mute rep  play next fs";
+    align-items: center; justify-items: center;
+    row-gap: 2px; padding: 8px 14px 6px;
+  }
+  #curTime { grid-area: cur; justify-self: start; }
+  #seek    { grid-area: seek; width: 100%; height: 28px; }
+  #durTime { grid-area: dur; justify-self: end; }
+  #muteBtn { grid-area: mute; }
+  #repeatBtn { grid-area: rep; }
+  #playBtn { grid-area: play; }
+  #nextBtn { grid-area: next; }
+  #fsBtn   { grid-area: fs; }
+  .controls .time { font-size: 14px; font-weight: 600; color: var(--text); min-width: 0; opacity: .9; }
+  .controls .ctl { width: 44px; height: 44px; font-size: 20px; }
+  .controls .ctl.main { width: 54px; height: 54px; font-size: 22px; }
+  #seek::-webkit-slider-runnable-track { height: 6px; }
+  #seek::-moz-range-track, #seek::-moz-range-progress { height: 6px; }
+  #seek::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -6px; }
+  #seek::-moz-range-thumb { width: 18px; height: 18px; }
+}

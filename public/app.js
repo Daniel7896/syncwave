@@ -439,6 +439,10 @@ setInterval(sync, 1000);
 $('#tapToSync').onclick = () => { $('#tapToSync').classList.add('hidden'); stuckTicks = 0; player?.playVideo(); setTimeout(sync, 500); };
 
 // ======================= controls =======================
+function paintRange(r) {
+  const max = +r.max || 0;
+  r.style.setProperty('--p', (max ? Math.min(100, (+r.value / max) * 100) : 0) + '%');
+}
 const curTime = () => (playerReady && player.getCurrentTime ? player.getCurrentTime() : expectedPos());
 function togglePlay() {
   if (!state?.current || needControl()) return;
@@ -454,11 +458,12 @@ $('#repeatBtn').onclick = () => {
   toast({ off: 'Repeat off', all: '🔁 Repeat queue', one: '🔂 Repeat this video' }[next]);
 };
 
-$('#seek').addEventListener('input', () => { dragging = true; $('#curTime').textContent = fmt($('#seek').value); });
+$('#seek').addEventListener('input', () => { dragging = true; paintRange($('#seek')); $('#curTime').textContent = fmt($('#seek').value); });
 $('#seek').addEventListener('change', () => { dragging = false; if (!needControl()) socket.emit('seek', +$('#seek').value); });
 
 let lastVol = 80;
 $('#volume').addEventListener('input', () => {
+  paintRange($('#volume'));
   const v = +$('#volume').value; if (!playerReady) return;
   player.setVolume(v); if (v > 0) { player.unMute(); lastVol = v; }
   $('#muteBtn').textContent = v === 0 ? '🔇' : '🔊';
@@ -472,7 +477,7 @@ $('#muteBtn').onclick = () => {
 setInterval(() => {
   if (document.hidden || !playerReady || !state?.current || dragging) return;
   const d = player.getDuration() || 0, t = Math.min(player.getCurrentTime() || 0, d || Infinity);
-  $('#seek').max = d; $('#seek').value = t;
+  $('#seek').max = d; $('#seek').value = t; paintRange($('#seek'));
   $('#curTime').textContent = fmt(t); $('#durTime').textContent = fmt(d);
 }, lowEnd ? 1000 : 500);
 
@@ -543,7 +548,7 @@ function render() {
     $('#artImg').src = thumb(c.videoId, 'hqdefault');
     $('#artBg').style.backgroundImage = `url(${thumb(c.videoId, 'hqdefault')})`;
   } else {
-    $('#seek').value = 0; $('#seek').max = 0; $('#curTime').textContent = $('#durTime').textContent = '0:00';
+    $('#seek').value = 0; $('#seek').max = 0; paintRange($('#seek')); $('#curTime').textContent = $('#durTime').textContent = '0:00';
   }
   updateTitle();
   applyMode();
@@ -788,3 +793,5 @@ document.addEventListener('click', (e) => { if (!e.target.closest('#emojiPicker,
 // ======================= start =======================
 if (myName) { $('#meChip').textContent = '👤 ' + myName; route(); }
 else askName(route);
+
+paintRange($('#volume'));
