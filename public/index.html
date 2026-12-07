@@ -34,7 +34,7 @@
   <div class="card">
     <h2>🔐 Locked room</h2>
     <p class="muted">Ask the room leader for the password.</p>
-    <input id="pwInput" type="password" maxlength="64" placeholder="Room password" autocomplete="off">
+    <form id="pwForm" onsubmit="return false"><input id="pwInput" type="password" maxlength="64" placeholder="Room password" autocomplete="off"></form>
     <p id="pwError" class="error"></p>
     <div class="row-end">
       <button id="pwCancel" class="btn ghost">Cancel</button>
@@ -69,7 +69,7 @@
 
     <div class="field">Password
       <div class="row">
-        <input id="setPassword" type="password" maxlength="64" placeholder="Set a new password (optional)" autocomplete="new-password">
+        <form id="setPwForm" onsubmit="return false" style="flex:1"><input id="setPassword" type="password" maxlength="64" placeholder="Set a new password (optional)" autocomplete="new-password"></form>
         <button id="removePw" class="btn ghost hidden">Remove</button>
       </div>
       <small class="muted" id="pwStatus"></small>
@@ -136,7 +136,7 @@
     </div>
     <div class="grow"></div>
     <div id="topAvatars" class="avatar-stack"></div>
-    <button id="copyLink" class="btn primary sm">🔗 Invite</button>
+    <button id="copyLink" class="btn primary sm"><span class="ico">🔗</span><span class="lbl"> Invite</span></button>
     <button id="settingsBtn" class="icon-btn hidden" title="Room settings">⚙️</button>
     <button id="modeBtn" class="icon-btn" title="Music mode">🎧</button>
   </header>
@@ -167,6 +167,7 @@
         <span id="durTime" class="time">0:00</span>
         <button id="repeatBtn" class="ctl" title="Repeat">🔁</button>
         <button id="muteBtn" class="ctl" title="Mute (only you)">🔊</button>
+        <button id="fsBtn" class="ctl" title="Fullscreen">⛶</button>
         <input type="range" id="volume" min="0" max="100" value="80" title="Volume (only you)">
       </div>
 
@@ -180,6 +181,7 @@
 
       <div id="leaderBanner" class="banner hidden"></div>
 
+      <div id="queueHome" class="queue-home">
       <form id="roomSearch" class="yt-search control-only">
         <span class="yt-search-icon">🔍</span>
         <input id="roomSearchInput" placeholder="Search YouTube, or paste a video / playlist link…" autocomplete="off">
@@ -197,6 +199,7 @@
           </div>
         </div>
         <ul id="queue" class="queue"></ul>
+      </div>
       </div>
 
       <!-- Browse panel -->
@@ -216,10 +219,13 @@
 
     <aside class="side">
       <nav class="tabs">
-        <button class="tab active" data-tab="chat">💬 Chat <span id="unreadDot" class="dot hidden"></span></button>
-        <button class="tab" data-tab="people">👥 People <span id="userCount" class="badge"></span></button>
-        <button class="tab" data-tab="history">🕘 History</button>
+        <button class="tab mobile-only" data-tab="queue">🎵 Up next <span id="queueCount2" class="badge"></span></button>
+        <button class="tab active" data-tab="chat">💬 <span class="lbl">Chat </span><span id="unreadDot" class="dot hidden"></span></button>
+        <button class="tab" data-tab="people">👥 <span class="lbl">People </span><span id="userCount" class="badge"></span></button>
+        <button class="tab" data-tab="history">🕘 <span class="lbl">History</span></button>
       </nav>
+
+      <div class="tab-pane queue-pane" data-pane="queue"></div>
 
       <div class="tab-pane chat active" data-pane="chat">
         <ul id="messages" class="messages"></ul>

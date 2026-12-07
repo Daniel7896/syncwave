@@ -12,6 +12,20 @@ const REACTIONS = ['❤️', '😂', '🔥', '👏', '😮', '🎉'];
 const CHIPS = ['🔥 Trending songs', '🎬 Tamil hits', '💃 Bollywood songs', '🎤 English pop', '☕ Lofi beats', '🍿 Movie trailers', '🎹 Anirudh songs', '😂 Comedy'];
 const EMOJIS = '😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😭 😢 😡 🤯 😱 🤔 🙄 😴 🤤 😇 👍 👎 👏 🙌 🙏 💪 👀 🫶 ❤️ 💔 🔥 ✨ 🎉 🎶 🎵 🎧 🍿 🥤 💯 ✅'.split(' ');
 
+// ======================= device setup =======================
+const root = document.documentElement;
+// Lite mode for older / low-power phones: turns off blur, big shadows and decorative animations.
+const lowEnd = (navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+  || matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (lowEnd) root.classList.add('lite');
+// Real visible height (older mobile browsers don't support 100dvh and the URL bar changes the height).
+function setAppHeight() { root.style.setProperty('--app-h', window.innerHeight + 'px'); }
+setAppHeight();
+window.addEventListener('resize', setAppHeight);
+const mobileMQ = matchMedia('(max-width: 820px), (max-width: 950px) and (max-height: 500px) and (orientation: landscape)');
+const touchMQ = matchMedia('(pointer: coarse)');
+const isMobile = () => mobileMQ.matches;
+
 const socket = io();
 const clientId = sessionStorage.getItem('sw-client') || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
 sessionStorage.setItem('sw-client', clientId);
@@ -90,6 +104,13 @@ function route() {
 }
 window.addEventListener('popstate', route);
 
+function showScreen(id) {
+  const e = $(id);
+  e.classList.remove('hidden', 'screen-in');
+  void e.offsetWidth; // restart the animation
+  e.classList.add('screen-in');
+}
+
 function leaveRoom() {
   if (!roomId) return;
   socket.emit('leave');
@@ -103,7 +124,7 @@ function showHome(push = true) {
   if (push) history.pushState(null, '', location.pathname);
   document.title = 'SyncWave — watch & listen together';
   $('#room').classList.add('hidden');
-  $('#home').classList.remove('hidden');
+  showScreen('#home');
   loadPublicRooms();
   clearInterval(roomsTimer); roomsTimer = setInterval(loadPublicRooms, 5000);
 }
@@ -115,7 +136,9 @@ function enterRoom(id, start, push = true) {
   roomId = id; pendingStart = start || null;
   if (push) history.pushState(null, '', '?room=' + id);
   $('#home').classList.add('hidden');
-  $('#room').classList.remove('hidden');
+  showScreen('#room');
+  sig = {};
+  if (isMobile()) setTab('queue');
   $('#roomCode').textContent = id;
   $('#roomName').textContent = 'Joining…';
   $('#messages').innerHTML = ''; lastMsg = null;
@@ -437,16 +460,29 @@ $('#muteBtn').onclick = () => {
 };
 
 setInterval(() => {
-  if (!playerReady || !state?.current || dragging) return;
+  if (document.hidden || !playerReady || !state?.current || dragging) return;
   const d = player.getDuration() || 0, t = player.getCurrentTime() || 0;
   $('#seek').max = d; $('#seek').value = t;
   $('#curTime').textContent = fmt(t); $('#durTime').textContent = fmt(d);
-}, 250);
+}, lowEnd ? 1000 : 500);
 
 document.addEventListener('keydown', (e) => {
   if (!roomId || ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); togglePlay(); }
 });
+
+// Fullscreen (turns phones sideways where supported). iPhones only allow fullscreen for plain videos, so hide it there.
+const fsEl = $('#stage');
+const canFs = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
+$('#fsBtn').classList.toggle('hidden', !canFs);
+$('#fsBtn').onclick = async () => {
+  const inFs = document.fullscreenElement || document.webkitFullscreenElement;
+  try {
+    if (inFs) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    await (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl);
+    if (isMobile() && screen.orientation?.lock) screen.orientation.lock('landscape').catch(() => {});
+  } catch { toast('Fullscreen is not available here'); }
+};
 
 // ======================= reactions =======================
 REACTIONS.forEach((emoji) => {
@@ -523,15 +559,21 @@ function render() {
         : ' left — leadership will pass to someone in the room in a few seconds…'));
   }
 
-  renderQueue(control);
-  renderUsers(leader);
-  renderHistory(control);
+  // Only rebuild lists whose content changed (play/pause/seek updates don't touch them).
+  const touch = touchMQ.matches;
+  const qSig = control + '|' + touch + '|' + state.queue.map((x) => x.key).join(',');
+  if (qSig !== sig.queue) { sig.queue = qSig; renderQueue(control, touch); }
+  const uSig = leader + '|' + state.users.map((u) => u.id + u.isLeader).join(',');
+  if (uSig !== sig.users) { sig.users = uSig; renderUsers(leader); }
+  const hSig = control + '|' + (state.current?.key || '') + '|' + state.history.map((x) => x.key).join(',');
+  if (hSig !== sig.history) { sig.history = hSig; renderHistory(control); }
 }
+let sig = {};
 
 let dragKey = null;
-function renderQueue(control) {
+function renderQueue(control, touch) {
   const q = $('#queue'); q.innerHTML = '';
-  $('#queueCount').textContent = state.queue.length || '';
+  $('#queueCount').textContent = $('#queueCount2').textContent = state.queue.length || '';
   if (!state.queue.length) {
     q.append(el('li', 'empty', control ? 'Queue is empty — search above to add videos or import a playlist' : 'Queue is empty'));
     return;
@@ -539,7 +581,7 @@ function renderQueue(control) {
   state.queue.forEach((item, i) => {
     const li = el('li');
     li.dataset.key = item.key;
-    if (control) li.append(el('span', 'handle', '⋮⋮'));
+    if (control && !touch) li.append(el('span', 'handle', '⋮⋮'));
     li.append(el('span', 'q-num', i + 1));
     const t = el('div', 'q-thumb');
     const img = el('img'); img.src = thumb(item.videoId); img.loading = 'lazy';
@@ -550,6 +592,15 @@ function renderQueue(control) {
     if (control) {
       const play = el('button', 'mini', '▶'); play.title = 'Play now'; play.onclick = () => socket.emit('playNow', item.key);
       const rm = el('button', 'mini', '✕'); rm.title = 'Remove'; rm.onclick = () => socket.emit('remove', item.key);
+      if (touch) { // phones: simple move up / down buttons instead of drag & drop
+        const up = el('button', 'mini', '▲'); up.title = 'Move up'; up.disabled = i === 0;
+        up.onclick = () => socket.emit('move', item.key, i - 1);
+        const down = el('button', 'mini', '▼'); down.title = 'Move down'; down.disabled = i === state.queue.length - 1;
+        down.onclick = () => socket.emit('move', item.key, i + 1);
+        li.append(up, down, play, rm);
+        q.append(li);
+        return;
+      }
       li.append(play, rm);
       // drag & drop reordering
       li.draggable = true;
@@ -621,6 +672,7 @@ function renderHistory(control) {
 // ======================= sidebar tabs =======================
 $$('.tab').forEach((t) => t.onclick = () => setTab(t.dataset.tab));
 function setTab(name) {
+  if (name === 'queue' && !isMobile()) name = 'chat';
   activeTab = name;
   $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   $$('.tab-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === name));
@@ -636,6 +688,15 @@ function updateTitle() {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && activeTab === 'chat') { unread = 0; updateTitle(); }
 });
+
+// Phones: move search + queue into the "Up next" tab; desktop: back under the player.
+function placeQueue() {
+  const home = $('#queueHome');
+  if (isMobile()) { if (home.parentElement !== $('.queue-pane')) $('.queue-pane').append(home); }
+  else if (home.parentElement !== $('#stageCol')) { $('#stageCol').insertBefore(home, $('#browse')); if (activeTab === 'queue') setTab('chat'); }
+}
+placeQueue();
+mobileMQ.addEventListener ? mobileMQ.addEventListener('change', placeQueue) : mobileMQ.addListener(placeQueue);
 
 // ======================= chat =======================
 function scrollChat(force) {
@@ -669,6 +730,7 @@ function renderMessage(m, fromHistory = false) {
     li.append(avatar(m.name, m.hue), body);
     list.append(li);
     lastMsg = m;
+    while (list.childElementCount > 200) list.firstElementChild.remove();
     typingUsers.delete(m.userId); renderTyping();
 
     if (!fromHistory && !mine) {
