@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a12">
+  <meta name="description" content="Watch YouTube and listen to music with friends — in sync, while you chat.">
+  <title>SyncWave — watch & listen together</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ Nickname ============ -->
+<div id="nameModal" class="modal hidden">
+  <div class="card intro">
+    <div class="logo big">Sync<span>Wave</span></div>
+    <p class="tagline">Watch YouTube and listen to music with friends — perfectly in sync, while you chat.</p>
+    <ul class="intro-points">
+      <li>🔍 Search any YouTube video or song</li>
+      <li>⏯️ Play, pause & skip together</li>
+      <li>💬 Chat and react live</li>
+    </ul>
+    <label class="field">Your nickname
+      <input id="nameInput" maxlength="24" placeholder="What should friends call you?" autocomplete="off">
+    </label>
+    <button id="nameSave" class="btn primary big">Let's go</button>
+    <p id="nameError" class="error"></p>
+  </div>
+</div>
+
+<!-- ============ Password prompt ============ -->
+<div id="pwModal" class="modal hidden">
+  <div class="card">
+    <h2>🔐 Locked room</h2>
+    <p class="muted">Ask the room leader for the password.</p>
+    <input id="pwInput" type="password" maxlength="64" placeholder="Room password" autocomplete="off">
+    <p id="pwError" class="error"></p>
+    <div class="row-end">
+      <button id="pwCancel" class="btn ghost">Cancel</button>
+      <button id="pwSubmit" class="btn primary">Join room</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Room settings ============ -->
+<div id="settingsModal" class="modal hidden">
+  <div class="card wide">
+    <h2>⚙️ Room settings</h2>
+    <label class="field">Room name
+      <input id="setName" maxlength="40" placeholder="e.g. Friday movie night 🍿" autocomplete="off">
+    </label>
+
+    <div class="field">Who can control playback?
+      <div class="seg" id="setMode">
+        <button data-v="leader">👑 Leader only</button>
+        <button data-v="everyone">🎛️ Everyone</button>
+      </div>
+      <small class="muted">“Everyone” lets anyone in the room search, play, pause, skip and edit the queue.</small>
+    </div>
+
+    <div class="field">Visibility
+      <div class="seg" id="setPublic">
+        <button data-v="1">🌐 Public</button>
+        <button data-v="0">🔒 Private</button>
+      </div>
+      <small class="muted">Public rooms are listed on the home page. Private rooms can only be joined with the link.</small>
+    </div>
+
+    <div class="field">Password
+      <div class="row">
+        <input id="setPassword" type="password" maxlength="64" placeholder="Set a new password (optional)" autocomplete="new-password">
+        <button id="removePw" class="btn ghost hidden">Remove</button>
+      </div>
+      <small class="muted" id="pwStatus"></small>
+    </div>
+
+    <div class="row-end">
+      <button id="setCancel" class="btn ghost">Cancel</button>
+      <button id="setSave" class="btn primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Home ============ -->
+<section id="home" class="home hidden">
+  <header class="home-top">
+    <div class="logo">Sync<span>Wave</span></div>
+    <div class="grow"></div>
+    <form id="codeForm" class="code-form">
+      <input id="codeInput" maxlength="24" placeholder="Have a room code?" autocomplete="off">
+      <button class="btn ghost">Join</button>
+    </form>
+    <button id="meChip" class="me-chip" title="Change nickname"></button>
+  </header>
+
+  <div class="home-body">
+    <div class="hero">
+      <h1>What are we watching <span class="grad">together</span>?</h1>
+      <p class="muted">Search YouTube, pick a video, and invite friends — everyone stays in sync.</p>
+    </div>
+
+    <form id="homeSearch" class="yt-search big">
+      <span class="yt-search-icon">🔍</span>
+      <input id="homeSearchInput" placeholder="Search YouTube or paste a video / playlist link" autocomplete="off">
+      <button class="btn primary">Search</button>
+    </form>
+    <div class="chips" id="chips"></div>
+
+    <div id="homeResultsWrap" class="hidden">
+      <div class="results-head">
+        <button id="homeBack" class="icon-btn" title="Back">‹</button>
+        <span id="homeResultsTitle"></span>
+      </div>
+      <p class="hint">Click a video to start a room and play it — then invite your friends.</p>
+      <ul id="homeResults" class="yt-results"></ul>
+    </div>
+
+    <div id="publicWrap">
+      <div class="section-head">
+        <h2>🌐 Live rooms</h2>
+        <button id="newRoomBtn" class="btn ghost">＋ Empty room</button>
+      </div>
+      <div id="publicRooms" class="public-rooms"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Room ============ -->
+<section id="room" class="room hidden">
+  <header class="topbar">
+    <button id="homeBtn" class="icon-btn" title="Back to home">‹</button>
+    <div class="room-title">
+      <div id="roomName" class="room-name"></div>
+      <div class="room-sub"><span id="roomBadges"></span> <span class="muted">code</span> <b id="roomCode"></b></div>
+    </div>
+    <div class="grow"></div>
+    <div id="topAvatars" class="avatar-stack"></div>
+    <button id="copyLink" class="btn primary sm">🔗 Invite</button>
+    <button id="settingsBtn" class="icon-btn hidden" title="Room settings">⚙️</button>
+    <button id="modeBtn" class="icon-btn" title="Music mode">🎧</button>
+  </header>
+
+  <main class="layout">
+    <div class="stage-col" id="stageCol">
+      <div class="stage" id="stage">
+        <div id="player"></div>
+        <div id="audioArt" class="audio-art hidden">
+          <div class="art-bg" id="artBg"></div>
+          <img id="artImg" alt="">
+          <div class="eq"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="click-shield" id="clickShield"></div>
+        <div id="emptyStage" class="empty-stage">
+          <div class="big-emoji">🎬🎶</div>
+          <span id="emptyText">Nothing playing yet</span>
+        </div>
+        <button id="tapToSync" class="tap-sync hidden">▶ Tap to join playback</button>
+        <div id="reactionLayer" class="reaction-layer"></div>
+      </div>
+
+      <div class="controls" id="controls">
+        <button id="playBtn" class="ctl main" title="Play / pause for everyone (Space)">▶</button>
+        <button id="nextBtn" class="ctl" title="Skip">⏭</button>
+        <span id="curTime" class="time">0:00</span>
+        <input type="range" id="seek" min="0" max="0" step="0.1" value="0">
+        <span id="durTime" class="time">0:00</span>
+        <button id="repeatBtn" class="ctl" title="Repeat">🔁</button>
+        <button id="muteBtn" class="ctl" title="Mute (only you)">🔊</button>
+        <input type="range" id="volume" min="0" max="100" value="80" title="Volume (only you)">
+      </div>
+
+      <div class="np-row">
+        <div class="now-playing">
+          <div id="npTitle" class="np-title">—</div>
+          <div id="npSub" class="np-sub"></div>
+        </div>
+        <div class="reactions" id="reactions"></div>
+      </div>
+
+      <div id="leaderBanner" class="banner hidden"></div>
+
+      <form id="roomSearch" class="yt-search control-only">
+        <span class="yt-search-icon">🔍</span>
+        <input id="roomSearchInput" placeholder="Search YouTube, or paste a video / playlist link…" autocomplete="off">
+        <button class="btn primary">Search</button>
+      </form>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Up next <span id="queueCount" class="badge"></span></h3>
+          <div class="grow"></div>
+          <div class="control-only queue-tools">
+            <button id="shuffleBtn" class="btn ghost sm" title="Shuffle the queue">🔀 Shuffle</button>
+            <button id="importBtn" class="btn ghost sm" title="Import a YouTube playlist">📥 Playlist</button>
+            <button id="clearBtn" class="btn ghost sm" title="Clear the queue">🗑️</button>
+          </div>
+        </div>
+        <ul id="queue" class="queue"></ul>
+      </div>
+
+      <!-- Browse panel -->
+      <div id="browse" class="browse hidden">
+        <div class="browse-top">
+          <button id="browseBack" class="icon-btn" title="Back to room (Esc)">‹</button>
+          <form id="browseForm" class="yt-search">
+            <span class="yt-search-icon">🔍</span>
+            <input id="browseInput" placeholder="Search YouTube…" autocomplete="off">
+            <button class="btn primary">Search</button>
+          </form>
+        </div>
+        <p class="hint">Click a video to play it for everyone now, or <b>+ Queue</b> to add it to Up next.</p>
+        <ul id="browseResults" class="yt-results"></ul>
+      </div>
+    </div>
+
+    <aside class="side">
+      <nav class="tabs">
+        <button class="tab active" data-tab="chat">💬 Chat <span id="unreadDot" class="dot hidden"></span></button>
+        <button class="tab" data-tab="people">👥 People <span id="userCount" class="badge"></span></button>
+        <button class="tab" data-tab="history">🕘 History</button>
+      </nav>
+
+      <div class="tab-pane chat active" data-pane="chat">
+        <ul id="messages" class="messages"></ul>
+        <div id="typing" class="typing"></div>
+        <div id="emojiPicker" class="emoji-picker hidden"></div>
+        <form id="chatForm" class="chat-form">
+          <button type="button" id="emojiBtn" class="icon-btn" title="Emoji">😊</button>
+          <input id="chatInput" maxlength="500" placeholder="Message… (use @name to mention)" autocomplete="off">
+          <button class="btn primary">Send</button>
+        </form>
+      </div>
+
+      <div class="tab-pane" data-pane="people">
+        <ul id="users" class="users"></ul>
+      </div>
+
+      <div class="tab-pane" data-pane="history">
+        <ul id="history" class="history"></ul>
+      </div>
+    </aside>
+  </main>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="app.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

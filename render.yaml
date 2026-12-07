@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: syncwave
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Optional: official YouTube search instead of reading YouTube's page
+      - key: YOUTUBE_API_KEY
+        sync: false
