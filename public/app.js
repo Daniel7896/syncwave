@@ -34,6 +34,7 @@ let myName = localStorage.getItem('sw-name') || '';
 let state = null, me = null, roomId = null, pendingStart = null;
 let player = null, playerReady = false, loadedKey = null, dragging = false, stuckTicks = 0;
 let musicMode = localStorage.getItem('sw-music') === '1';
+let reportedDur = null, endedTicks = 0;
 let roomsTimer = null, unread = 0, activeTab = 'chat', lastMsg = null;
 
 const amLeader = () => !!state?.users?.find((u) => u.id === me)?.isLeader;
@@ -410,7 +411,16 @@ function sync() {
     return;
   }
   const ps = player.getPlayerState();
-  if (ps === YT.PlayerState.ENDED) return;
+  // Tell the server the real length once per video (lets it advance even if 'ended' gets lost).
+  const dur = player.getDuration ? player.getDuration() : 0;
+  if (dur > 0 && reportedDur !== key) { reportedDur = key; socket.emit('duration', key, dur); }
+  if (ps === YT.PlayerState.ENDED) {
+    // Our video ended but the room still shows it playing: the 'ended' message may have been lost
+    // (e.g. mobile data dropped). Send it again every few seconds.
+    if (state.playing && ++endedTicks % 3 === 0) socket.emit('ended', key);
+    return;
+  }
+  endedTicks = 0;
   const drift = Math.abs((player.getCurrentTime() || 0) - exp);
   if (state.playing) {
     if (ps !== YT.PlayerState.PLAYING && ps !== YT.PlayerState.BUFFERING) {
@@ -461,7 +471,7 @@ $('#muteBtn').onclick = () => {
 
 setInterval(() => {
   if (document.hidden || !playerReady || !state?.current || dragging) return;
-  const d = player.getDuration() || 0, t = player.getCurrentTime() || 0;
+  const d = player.getDuration() || 0, t = Math.min(player.getCurrentTime() || 0, d || Infinity);
   $('#seek').max = d; $('#seek').value = t;
   $('#curTime').textContent = fmt(t); $('#durTime').textContent = fmt(d);
 }, lowEnd ? 1000 : 500);

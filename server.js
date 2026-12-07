@@ -157,9 +157,11 @@ function getRoom(id) {
 }
 
 const posOf = (r) => (r.playing ? r.position + (Date.now() - r.updatedAt) / 1000 : r.position);
+// "4:17" or "1:02:03" -> seconds (0 if unknown)
+const parseDur = (d) => String(d || '').split(':').reduce((acc, n) => (/^\d+$/.test(n) ? acc * 60 + Number(n) : NaN), 0) || 0;
 const newItem = (v, addedBy) => ({
   key: crypto.randomUUID(), videoId: v.videoId, title: v.title || 'YouTube video',
-  author: v.author || '', duration: v.duration || '', addedBy,
+  author: v.author || '', duration: v.duration || '', durationSec: parseDur(v.duration), addedBy,
 });
 
 function setPlayback(r, playing, position) {
@@ -403,6 +405,14 @@ io.on('connection', (socket) => {
     r.repeat = mode; broadcast(r);
   }));
 
+  // Players report the real video length; the server uses it to move on even if no 'ended' arrives.
+  socket.on('duration', (key, d) => {
+    const r = room();
+    d = Number(d);
+    if (!r?.current || r.current.key !== key || !(d > 0) || d > 24 * 3600) return;
+    r.current.durationSec = d;
+  });
+
   // Any client may report the end of the current video; only the first report counts.
   socket.on('ended', (key) => {
     const r = room();
@@ -488,6 +498,18 @@ io.on('connection', (socket) => {
   socket.on('leave', () => leave());
   socket.on('disconnect', () => leave());
 });
+
+// Watchdog: if a video has run past its end (e.g. every phone lost connection right as it ended,
+// or the only viewer's phone was asleep), move the room on by itself.
+setInterval(() => {
+  for (const r of rooms.values()) {
+    const c = r.current;
+    if (c && r.playing && c.durationSec > 0 && posOf(r) > c.durationSec + 2) {
+      startNext(r);
+      broadcast(r);
+    }
+  }
+}, 1000);
 
 server.listen(PORT, () => {
   console.log(`SyncWave running at http://localhost:${PORT}`);
