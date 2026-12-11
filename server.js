@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 
@@ -15,7 +16,20 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 20000, pingTimeout: 20000 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+// Serve the page with its own address filled in, so link previews (LinkedIn, WhatsApp, X) get absolute URLs.
+// Set SITE_URL to force a specific address, e.g. a custom domain.
+app.set('trust proxy', true);
+const INDEX_FILE = path.join(__dirname, 'public', 'index.html');
+app.get(['/', '/index.html'], (req, res, next) => {
+  fs.readFile(INDEX_FILE, 'utf8', (err, html) => {
+    if (err) return next(err);
+    const proto = req.protocol === 'https' ? 'https' : 'http';
+    const host = (req.get('host') || 'localhost').replace(/[^a-z0-9.:-]/gi, '');
+    const site = (process.env.SITE_URL || `${proto}://${host}`).replace(/\/+$/, '').replace(/[<>"']/g, '');
+    res.type('html').send(html.replaceAll('__SITE__', site));
+  });
+});
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 app.get('/healthz', (req, res) => res.send('ok'));
 
 // ======================= YouTube helpers =======================
